@@ -1,19 +1,59 @@
 <!doctype html>
 <html lang="de"><head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kollekte-Optimierer</title><style>
 :root{color-scheme:light dark;font-family:system-ui,-apple-system,Segoe UI,sans-serif}body{margin:0;background:light-dark(#f2f5fa,#111923);color:light-dark(#182337,#e8eff9)}main{max-width:900px;margin:auto;padding:20px}h1{margin-bottom:4px}.sub{opacity:.75;margin-top:0}.card{background:light-dark(white,#1c2938);border:1px solid light-dark(#dbe3ec,#3c4c60);border-radius:16px;padding:20px;margin:16px 0;box-shadow:0 3px 14px #0001}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}label{display:block;font-weight:650;margin-bottom:6px}input,select{box-sizing:border-box;width:100%;padding:11px;border-radius:9px;border:1px solid #8999aa;background:light-dark(#fff,#14202d);color:inherit;font:inherit}button{background:#1466b2;color:white;border:0;border-radius:10px;padding:12px 20px;font:inherit;font-weight:700;cursor:pointer;margin-top:16px}button:hover{background:#09518f}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #edb647}small{opacity:.75}table{border-collapse:collapse;width:100%;min-width:400px}th,td{padding:11px 7px;border-bottom:1px solid #8b9bac55;text-align:right}th:first-child,td:first-child{text-align:left}.scroll{overflow:auto}.result{font-size:clamp(1.5rem,5vw,2.3rem);font-weight:800;color:light-dark(#086c52,#80e3b8)}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}.stat{padding:15px;background:light-dark(#eef6fb,#23394b);border-radius:12px}.stat strong{display:block;font-size:1.25rem;margin-top:6px}.error{color:#d04c4c}footer{opacity:.7;font-size:.82rem;margin:24px 0}#results[hidden]{display:none}
-</style></head><body><main><h1>⛪ Kollekte-Optimierer</h1><p class="sub">Optimale Gebäudeverteilung und Gold pro Messe</p><section class="card"><h2>Deine Spielsituation</h2><div class="grid"><div><label for="pop">Bevölkerung</label><input id="pop" type="number" min="0" max="1000000000000" step="1" value="500"></div><div><label for="research">Forschungsstand</label><select id="research"><option value="0.4" selected>Keine Forschung (40 %)</option><option value="0.6">Rhetorik (60 %)</option><option value="0.8">Erweiterte Theologie (80 %)</option></select></div></div><h3>Vorhandene Gebäude</h3><div class="grid" id="inputs"></div><button type="button" id="calculate">Optimale Kollekte berechnen</button><p id="status" role="status" aria-live="polite"></p></section><section class="card" id="results" hidden><h2>Optimale Gebäudeverteilung</h2><div class="scroll"><table><thead><tr><th>Gebäude</th><th>Vorhanden</th><th>Aktiv</th><th>Deaktivieren</th></tr></thead><tbody id="rows"></tbody></table></div><h2>Optimale Kollekte pro Messe</h2><p>Durchschnittlicher Ertrag</p><div class="result" id="average"></div><div class="stats"><div class="stat">Minimum (F − 10 Prozentpunkte)<strong id="low"></strong></div><div class="stat">Maximum (F + 10 Prozentpunkte)<strong id="high"></strong></div></div><p><small>Die Schwankungsbreite bezieht sich auf die angezeigte optimale Gebäudeverteilung.</small></p></section><footer>Formel: Σ(Pᵢ × Kᵢ) × [F + (1 − F) × min(1, B / (10 × Kgesamt))]. Alle Berechnungen erfolgen lokal im Browser. Eingaben werden nur auf diesem Gerät gespeichert. Leere Zahlenfelder gelten als 0.</footer></main><script>
-(()=>{'use strict';const names=['Bethaus','Kapelle','Kirche','Münster','Dom'],caps=[25,100,200,500,1000],rates=[2,4,20,90,240],defaults=[0,1,1,0,0];const $=id=>document.getElementById(id),fmt=x=>Math.round(x).toLocaleString('de-DE');const inputs=$('inputs');names.forEach((name,i)=>{const wrap=document.createElement('div'),label=document.createElement('label'),input=document.createElement('input'),hint=document.createElement('small');label.htmlFor='n'+i;label.textContent=name+(i<3?'': '');input.id='n'+i;input.type='number';input.min='0';input.max='100000';input.step='1';input.value=defaults[i];hint.textContent=caps[i].toLocaleString('de-DE')+' Plätze · '+rates[i]+' Gold';wrap.append(label,input,hint);inputs.append(wrap)});
-try{const saved=JSON.parse(localStorage.getItem('kollekte-rechner-v4')||'null');if(saved&&typeof saved==='object'){if(Number.isSafeInteger(saved.pop)&&saved.pop>=0&&saved.pop<=1e12)$('pop').value=saved.pop;if([.4,.6,.8].includes(saved.f))$('research').value=String(saved.f);if(Array.isArray(saved.n)&&saved.n.length===5)saved.n.forEach((v,i)=>{if(Number.isSafeInteger(v)&&v>=0&&v<=100000)$('n'+i).value=v})}}catch(e){}
-function revenue(g,k,b,f){return k===0?0:g*(f+(1-f)*Math.min(1,b/(10*k)))}
-function calc(){const raw=[$('pop'),...names.map((_,i)=>$('n'+i))];raw.forEach(el=>{if(el.value.trim()==='')el.value='0'});const b=Number($('pop').value),n=names.map((_,i)=>Number($('n'+i).value)),f=Number($('research').value);if(!Number.isSafeInteger(b)||b<0||b>1e12||n.some(v=>!Number.isSafeInteger(v)||v<0||v>100000)){fail('Bitte gültige nichtnegative ganze Zahlen eingeben (maximal 100.000 Gebäude je Typ).');return}const total=n.reduce((s,v,i)=>s+v*caps[i],0);if(total>150000){fail('Für die exakte Optimierung sind maximal 150.000 Plätze möglich. Bitte die Gebäudezahlen reduzieren.');return}try{localStorage.setItem('kollekte-rechner-v4',JSON.stringify({pop:b,f,n}))}catch(e){}
-// Bounded knapsack: best base production at each exact capacity, in units of 25 places.
-// Store a complete DP row per binary-split group for reliable backtracking.
-const N=total/25,groups=[];n.forEach((count,i)=>{let block=1;while(count){const q=Math.min(block,count);groups.push({i,q,w:q*caps[i]/25,g:q*caps[i]*rates[i]});count-=q;block*=2}});
-let dp=new Float64Array(N+1);dp.fill(-1);dp[0]=0;const history=[dp];for(const item of groups){const next=dp.slice();for(let j=item.w;j<=N;j++){if(dp[j-item.w]<0)continue;const candidate=dp[j-item.w]+item.g;if(candidate>next[j])next[j]=candidate}dp=next;history.push(dp)}
-let best=0,index=0;for(let j=1;j<=N;j++){if(dp[j]<0)continue;const value=revenue(dp[j],j*25,b,f);if(value>best+1e-8){best=value;index=j}}
-const active=[0,0,0,0,0];let pos=index;for(let t=groups.length-1;t>=0;t--){const item=groups[t],prev=history[t];if(pos>=item.w&&prev[pos-item.w]>=0&&Math.abs(history[t+1][pos]-(prev[pos-item.w]+item.g))<1e-7&&history[t+1][pos]>prev[pos]+1e-7){active[item.i]+=item.q;pos-=item.w}}
-// If a tie prevented the preferred transition, recover a valid predecessor.
-if(pos!==0){active.fill(0);pos=index;for(let t=groups.length-1;t>=0;t--){const item=groups[t],prev=history[t];if(pos>=item.w&&prev[pos-item.w]>=0&&Math.abs(history[t+1][pos]-(prev[pos-item.w]+item.g))<1e-7){active[item.i]+=item.q;pos-=item.w}}}
-const k=active.reduce((s,v,i)=>s+v*caps[i],0),g=active.reduce((s,v,i)=>s+v*caps[i]*rates[i],0);const body=$('rows');body.replaceChildren();names.forEach((name,i)=>{const tr=document.createElement('tr');[name,fmt(n[i]),fmt(active[i]),fmt(n[i]-active[i])].forEach((value,j)=>{const cell=document.createElement(j===0?'th':'td');cell.textContent=value;tr.append(cell)});body.append(tr)});$('average').textContent=fmt(revenue(g,k,b,f))+' Gold';$('low').textContent=fmt(revenue(g,k,b,f-.1))+' Gold';$('high').textContent=fmt(revenue(g,k,b,f+.1))+' Gold';$('results').hidden=false;$('status').className='';$('status').textContent=total?'Optimale Kombination berechnet.':'Keine Gebäude vorhanden.'}
+</style></head><body><main><h1>⛪ Kollekte-Optimierer</h1><p class="sub">Abriss-Optimierung und Gold pro Messe</p><section class="card"><h2>Deine Spielsituation</h2><div class="grid"><div><label for="pop">Bevölkerung</label><input id="pop" type="number" min="0" max="1000000000000" step="1" value="500"></div><div><label for="research">Forschungsstand</label><select id="research"><option value="0.4" selected>Keine Forschung (40 %)</option><option value="0.6">Rhetorik (60 %)</option><option value="0.8">Erweiterte Theologie (80 %)</option></select></div></div><h3>Vorhandene Gebäude</h3><div class="grid" id="inputs"></div><button type="button" id="calculate">Abriss-Optimierung berechnen</button><p id="status" role="status" aria-live="polite"></p></section><section class="card" id="results" hidden><h2>Optimale Gebäudeverteilung nach Abriss</h2><div class="scroll"><table><thead><tr><th>Gebäude</th><th>Vorhanden</th><th>Aktiv</th><th>Abreißen</th></tr></thead><tbody id="rows"></tbody></table></div><h2>Kollekte pro Messe</h2><p>Durchschnittlicher Ertrag</p><div class="result" id="average"></div><div class="stats"><div class="stat">Minimum (F − 10 Prozentpunkte)<strong id="low"></strong></div><div class="stat">Maximum (F + 10 Prozentpunkte)<strong id="high"></strong></div></div><p><small>Die Schwankungsbreite bezieht sich auf die Gebäude, die nach dem empfohlenen Abriss verbleiben. Abrisskosten sind nicht berücksichtigt.</small></p></section><footer>Formel: KGmax = max(1, min(B, Kges)); KGmin = F × KGmax; KG = KGmin + (KGmax − KGmin) × min(1, B/(10 × Kges)); Pw = Σ(Ni × Ki × Pi)/Kges; X = KG × Pw. Inaktive Gebäude zählen mit, abgerissene nicht. Bei Kges = 0 ist X = 0. Alle Berechnungen erfolgen lokal im Browser. Eingaben werden nur auf diesem Gerät gespeichert. Leere Zahlenfelder gelten als 0.</footer></main><script>
+(()=>{'use strict';const names=['Bethaus','Kapelle','Kirche','Münster','Dom'],caps=[50,100,200,500,1000],rates=[2,4,20,90,240],defaults=[0,1,1,0,0];const $=id=>document.getElementById(id),fmt=x=>Math.round(x).toLocaleString('de-DE');const inputs=$('inputs');names.forEach((name,i)=>{const wrap=document.createElement('div'),label=document.createElement('label'),input=document.createElement('input'),hint=document.createElement('small');label.htmlFor='n'+i;label.textContent=name+(i<3?'': '');input.id='n'+i;input.type='number';input.min='0';input.max='100000';input.step='1';input.value=defaults[i];hint.textContent=caps[i].toLocaleString('de-DE')+' Plätze · '+rates[i]+' Gold';wrap.append(label,input,hint);inputs.append(wrap)});
+try{const saved=JSON.parse(localStorage.getItem('kollekte-rechner-v8')||'null');if(saved&&typeof saved==='object'){if(Number.isSafeInteger(saved.pop)&&saved.pop>=0&&saved.pop<=1e12)$('pop').value=saved.pop;if([.4,.6,.8].includes(saved.f))$('research').value=String(saved.f);if(Array.isArray(saved.n)&&saved.n.length===5)saved.n.forEach((v,i)=>{if(Number.isSafeInteger(v)&&v>=0&&v<=100000)$('n'+i).value=v})}}catch(e){}
+function revenue(g,kAll,b,f){if(kAll===0)return 0;const kgMax=Math.max(1,Math.min(b,kAll));const kgMin=f*kgMax;const kg=kgMin+(kgMax-kgMin)*Math.min(1,b/(10*kAll));return kg*g/kAll}
+function calc(){
+ const raw=[$('pop'),...names.map((_,i)=>$('n'+i))];raw.forEach(el=>{if(el.value.trim()==='')el.value='0'});
+ const b=Number($('pop').value),n=names.map((_,i)=>Number($('n'+i).value)),f=Number($('research').value);
+ if(!Number.isSafeInteger(b)||b<0||b>1e12||n.some(v=>!Number.isSafeInteger(v)||v<0||v>100000)){
+   fail('Bitte gültige nichtnegative ganze Zahlen eingeben (maximal 100.000 Gebäude je Typ).');return;
+ }
+ const total=n.reduce((sum,count,i)=>sum+count*caps[i],0);
+ if(total>150000){fail('Für die exakte Abrissoptimierung sind maximal 150.000 vorhandene Plätze möglich.');return}
+ try{localStorage.setItem('kollekte-rechner-v8',JSON.stringify({pop:b,f,n}))}catch(e){}
+ // Binary-split bounded knapsack: best production at each achievable capacity.
+ // Each DP stage is retained for exact reconstruction of building counts.
+ const N=total/50,groups=[];
+ n.forEach((count,i)=>{let block=1;while(count>0){const q=Math.min(block,count);groups.push({i,q,w:q*caps[i]/50,g:q*caps[i]*rates[i]});count-=q;block*=2}});
+ let dp=new Float64Array(N+1);dp.fill(-1);dp[0]=0;
+ const history=[dp];
+ for(const item of groups){const next=dp.slice();for(let j=item.w;j<=N;j++){
+   if(dp[j-item.w]<0)continue;
+   const candidate=dp[j-item.w]+item.g;
+   if(candidate>next[j])next[j]=candidate;
+ }dp=next;history.push(dp)}
+ let best=0,index=0;
+ for(let j=1;j<=N;j++){if(dp[j]<0)continue;
+   const value=revenue(dp[j],j*50,b,f);
+   if(value>best+1e-8){best=value;index=j}
+ }
+ const active=[0,0,0,0,0];let pos=index;
+ for(let t=groups.length-1;t>=0;t--){const item=groups[t],prev=history[t];
+   if(pos>=item.w&&prev[pos-item.w]>=0&&Math.abs(history[t+1][pos]-(prev[pos-item.w]+item.g))<1e-7){
+     active[item.i]+=item.q;pos-=item.w;
+   }
+ }
+ if(pos!==0){fail('Die Gebäudeverteilung konnte nicht rekonstruiert werden.');return}
+ const cap=active.reduce((sum,v,i)=>sum+v*caps[i],0);
+ const base=active.reduce((sum,v,i)=>sum+v*caps[i]*rates[i],0);
+ const allbase=n.reduce((sum,v,i)=>sum+v*caps[i]*rates[i],0);
+ const before=revenue(allbase,total,b,f),after=revenue(base,cap,b,f);
+ const body=$('rows');body.replaceChildren();names.forEach((name,i)=>{
+   const tr=document.createElement('tr');[name,fmt(n[i]),fmt(active[i]),fmt(n[i]-active[i])].forEach((value,j)=>{
+     const cell=document.createElement(j===0?'th':'td');cell.textContent=value;tr.append(cell)
+   });body.append(tr)
+ });
+ $('average').textContent=fmt(after)+' Gold';
+ $('low').textContent=fmt(revenue(base,cap,b,f-.1))+' Gold';
+ $('high').textContent=fmt(revenue(base,cap,b,f+.1))+' Gold';
+ $('results').hidden=false;$('status').className='';
+ const removed=n.some((v,i)=>active[i]<v);
+ $('status').textContent=!total?'Keine Gebäude vorhanden.':removed?
+   'Abriss lohnt sich rechnerisch: '+fmt(after-before)+' Gold mehr pro Messe ('+fmt(before)+' → '+fmt(after)+'). Abrisskosten nicht berücksichtigt.':
+   'Kein Abriss empfohlen. Alle vorhandenen Gebäude behalten und aktivieren.';
+}
 function fail(msg){$('status').className='error';$('status').textContent=msg;$('results').hidden=true} $('calculate').addEventListener('click',calc);calc();})();
 </script></body></html>
